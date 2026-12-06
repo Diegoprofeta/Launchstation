@@ -169,7 +169,8 @@ void dashShowAbout(void)
 	sheetAdd(&s, SL_TEXT, "pixel, Pixel perfect, Polo35, radad");
 	sheetAdd(&s, SL_TEXT, "Rick Gaiser, Ronnie Sahlberg, sincro");
 	sheetAdd(&s, SL_TEXT, "Slam-Tilt, sp193, techwritescode, TnA");
-	sheetAdd(&s, SL_TEXT, "Tord Lindstrom, Wisi, xfwcfw, zackcage6");
+	sheetAdd(&s, SL_TEXT, "Tord Lindstrom, Windows10User2, Wisi");
+	sheetAdd(&s, SL_TEXT, "xfwcfw, zackcage6");
 	sheetAdd(&s, SL_GAP, NULL);
 	sheetAdd(&s, SL_MUTED, "Dashboard text: Roboto (Apache License 2.0)");
 	sheetAdd(&s, SL_MUTED, "Emotion Engine Regular/Bold: Pixel Sagas");
