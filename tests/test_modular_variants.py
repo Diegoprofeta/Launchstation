@@ -108,6 +108,11 @@ assert publisher + ' --replace "${uploads[@]}"' in workflow
 assert '--pattern MODULAR.json' in workflow
 assert workflow.index('verify "${versioned[@]}"') < workflow.index(publisher + ' --replace artifacts/MODULAR.json')
 assert 'SELF_UPDATE_TAG "/MODULAR.json"' in tools and '/releases/tags/" SELF_UPDATE_TAG' in tools
+# The app updater must always be able to read the public modular manifest. Do not
+# unpublish the moving release to refresh GitHub's cosmetic publication timestamp.
+assert "refresh_release_publication.py" not in workflow
+assert "-F draft=true" not in workflow
+assert "Last synchronized with Rolling" in workflow
 
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp)
