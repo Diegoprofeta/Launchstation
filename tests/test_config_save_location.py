@@ -21,6 +21,7 @@ code = r'''
 
 static int card = 0, ip_config_cached, mc1_refused;
 static const char *files[2];
+static const char *ip_text = "192.168.0.10 255.255.255.0 192.168.0.1";
 static char LaunchElfDir[MAX_PATH], LaunchElfBootDir[MAX_PATH], LoadedIPConfigPath[MAX_PATH];
 static char ip[16], netmask[16], gw[16];
 static int CheckMC(void) { return card; }
@@ -34,7 +35,10 @@ static int genOpen(const char *path, int flags) {
 }
 static int genRead(int fd, char *buf, int size) {
     assert(fd >= 0);
-    return snprintf(buf, size, "192.168.0.10 255.255.255.0 192.168.0.1");
+    int n = (int)strlen(ip_text);
+    if (n > size) n = size;
+    memcpy(buf, ip_text, n);
+    return n;
 }
 static void genClose(int fd) { assert(fd >= 0); }
 static void updateIpConfigRuntimeState(void) { ip_config_cached = 1; }
@@ -114,6 +118,39 @@ int main(void) {
     mc1_refused = 0;
     getIpConfig();
     assert(!strcmp(LoadedIPConfigPath, files[1]));
+
+    const char *valid[] = {
+        "192.168.2.10 255.255.255.0 192.168.2.1",
+        "  192.168.2.10\t 255.255.255.0  \t192.168.2.1 \r\nextra settings",
+        "192.168.002.010 255.255.255.000 192.168.002.001\n",
+        "192.168.2.10\r\n255.255.255.0\r\n192.168.2.1\r\n",
+        "192.168.2.10 255.255.255.0 192.168.2.1 4.5.6.7"
+    };
+    for (unsigned n = 0; n < sizeof(valid) / sizeof(valid[0]); ++n) {
+        ip_config_cached = 0;
+        ip_text = valid[n];
+        getIpConfig();
+        assert(!strcmp(LoadedIPConfigPath, files[1]));
+        assert(!strcmp(ip, "192.168.2.10") && !strcmp(netmask, "255.255.255.0") && !strcmp(gw, "192.168.2.1"));
+    }
+    const char *invalid[] = {
+        "192.168.9.1 255.255.255.0",
+        "192.168.9.1 255.255.255.0 192.168.2.999",
+        "192.168.9.1 255.255.255.0 192.168.2.1234",
+        "192.168.9.1 255.255.255.0 192.168.2.1extra",
+        "192.168.9.1 255.255.255.0 -1.2.3.4",
+        /* 127 bytes: the read stops inside "3.3.3.999"; a cut-off gateway is not the end of the file. */
+        "                                                                                                        1.1.1.1 2.2.2.2 3.3.3.999",
+        ""
+    };
+    for (unsigned n = 0; n < sizeof(invalid) / sizeof(invalid[0]); ++n) {
+        ip_config_cached = 0;
+        ip_text = invalid[n];
+        getIpConfig();
+        /* A rejected file is still the one to repair on save; an empty one is not loaded at all. */
+        assert(*ip_text ? !strcmp(LoadedIPConfigPath, files[1]) : !*LoadedIPConfigPath);
+        assert(!strcmp(ip, "192.168.2.10") && !strcmp(netmask, "255.255.255.0") && !strcmp(gw, "192.168.2.1"));
+    }
 }
 '''
 compiler = shutil.which("gcc") or shutil.which("clang")

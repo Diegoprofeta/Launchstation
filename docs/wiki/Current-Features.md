@@ -50,7 +50,7 @@ The app-only packages contain no external game loaders. The optional `LAUNCHSTAT
 - **MMCE backups:** Settings → Storage & devices → MMCE backups (backup folder, Sync all cards, automatic sync Off/Local/Local+Google, IGR helper, backups per card, `.mcd` or PCSX2 `.ps2`). Recovery always produces a new verified file; see [MMCE recovery](MMCE-Recovery.md). The automatic backup after IGR skips unchanged cards by a fingerprint of each card's directory, trusting a match for at most eight skips in a row before the next full byte comparison.
 - **Google Drive:** linked with a device code (official builds embed Launchstation's OAuth client). Tools → Google Drive backups uploads missing history (copy-only) and browses cloud history. Optional **Per-save versions** (MMCE backups settings, Off by default) also keeps each changed save as a `.psu` in `WLE-Saves/<save>/` beside its card history, uploaded with the cards; a single version downloads from cloud history as a verified `.psu` (#232; pending hardware validation).
 - **Updates:** Settings → Storage & devices → MMCE backups → Check for updates; see [Releases and recovery](Releases-and-Recovery.md).
-- **Networking:** FTP and PS2Link start on demand from Tools → FTP / Remote access, and the UDPFS client can auto-start from Settings → Storage & devices. Settings → Network holds the IP configuration, Legacy Ethernet drivers and Sync PS2 clock from Internet.
+- **Networking:** FTP and PS2Link start on demand from Tools → FTP / Remote access, and the UDPFS client can auto-start from Settings → Storage & devices. Settings → Network holds the IP configuration and Legacy Ethernet drivers; Settings → System → Clock has Sync PS2 clock from Internet.
 
 ## Save and card-image tools
 
@@ -73,7 +73,7 @@ Every write to a card image starts with a verified copy in `WLE-Safety/`; batch 
 
 - English, Spanish, Italian, French, German, Polish, Portuguese, Brazilian Portuguese and Hungarian (`Lang/`); external `.LNG` files override the same message IDs. Filenames, paths and application metadata keep their original text.
 - 18 built-in theme presets (included in the executable; no separate theme files required), plus custom colors, wallpapers, fonts, icons and clock; separately shareable `THEMES/<name>/theme.cfg` folders. See the [wallpaper guide](Theme-and-Wallpaper-Guide.md).
-- Settings → System → Set PS2 Clock → Set software clock keeps a saved checkpoint for consoles with a dead CMOS battery.
+- Settings → System → Clock → Set software clock keeps a saved checkpoint for consoles with a dead CMOS battery.
 
 ## Upstream [wLaunchELF_R3Z](https://github.com/saildot4k/wLaunchELF_R3Z) integration
 

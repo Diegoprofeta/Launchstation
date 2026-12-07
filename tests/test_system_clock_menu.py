@@ -13,7 +13,7 @@ labels = re.findall(r'^\s*\{ST_[A-Z]+, [^,]+, "([^"]+)"', table, re.M)
 assert labels == [
     "Language",
     "Memory card backup files",
-    "Set PS2 Clock",
+    "Clock",
     "Time zone",
     "Summer time",
     "PS2 Temperature Units (50K and later)",
@@ -28,12 +28,16 @@ assert labels == [
 
 popup = settings[settings.index("case S_CLOCK: {"):]
 popup = popup[:popup.index("case S_SAVE_CLASSIC:")]
-for label in ("Set manually...", "Sync from Internet", "Set software clock...", "Use PS2 hardware clock", "Time zone"):
+for label in ("Set PS2 clock manually...", "Sync PS2 clock from Internet", "Set software clock...", "Use PS2 hardware clock"):
     assert '"%s"' % label in popup, label
 actions = re.findall(r"^\s*(S_CLOCK_[A-Z]+),$", popup, re.M)
-assert actions == ["S_CLOCK_MANUAL", "S_CLOCK_SYNC", "S_CLOCK_SOFTWARE", "S_CLOCK_HARDWARE", "S_CLOCK_ZONE"], actions
+assert actions == ["S_CLOCK_MANUAL", "S_CLOCK_SYNC", "S_CLOCK_SOFTWARE", "S_CLOCK_HARDWARE"], actions
 assert popup.count("#ifdef ETH") == 2
-assert 'ST_ACTION, S_CLOCK_SYNC, "Sync PS2 clock from Internet"' in settings
+assert 'ST_ACTION, S_CLOCK_SYNC, "Sync PS2 clock from Internet"' not in settings
+assert "menuTitleSoftwareClockActive()" in popup
+# The source line fits the popup subtitle (one 352 px line): short, both sources named.
+assert '"Showing the software clock."' in popup and '"Showing the PS2 hardware clock."' in popup
+assert "S_CLOCK_ZONE" not in popup
 assert "it->id == S_SAVE_AS ? DI_SAVE" in settings and "it->id == S_CLOCK_SYNC) ? DI_CLOCK" in settings
 
 show = neutrino[neutrino.index("static int showDashboardNeutrinoOptions"):]

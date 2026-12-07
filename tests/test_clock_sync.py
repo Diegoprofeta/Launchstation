@@ -219,6 +219,8 @@ static void checkFailures(void) {
         reset();queries[0].fault=queries[1].fault=faults[i];
         assert(!dashClockSyncInternet(result,sizeof(result)) && query_calls==2 && !clock_writes && !refreshes);
         assert(strstr(result,"0.pool.ntp.org:") && strstr(result,messages[i]));
+        if (faults[i] == F_DNS)
+            assert(strstr(result,"gateway") && strstr(result,"restart"));
     }
     reset();queries[0].fault=F_REFUSED;
     assert(!dashClockSyncInternet(result,sizeof(result)) && query_calls==1 && !clock_writes);

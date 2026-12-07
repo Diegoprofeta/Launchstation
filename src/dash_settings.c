@@ -269,10 +269,10 @@ enum SetPageId {
 #endif
 #ifdef ETH
 #define SAVE_AS_HELP "Writes LAUNCHSTATION.CNF immediately to another location; dashboard and network settings are saved separately."
-#define CLOCK_HELP "Set the date and time by hand, from the Internet where available, or with the software clock for a dead CMOS battery."
+#define CLOCK_HELP "Set the PS2 hardware clock manually or from the Internet, or choose the Launchstation-only software clock for a dead CMOS battery."
 #else
 #define SAVE_AS_HELP "Writes LAUNCHSTATION.CNF immediately to another location; dashboard settings are saved separately."
-#define CLOCK_HELP "Set the date and time by hand or use the software clock if the CMOS battery is dead."
+#define CLOCK_HELP "Set the PS2 hardware clock manually, or choose the Launchstation-only software clock for a dead CMOS battery."
 #endif
 
 static const SetItem root_items[] = {
@@ -809,7 +809,6 @@ static const SetItem net_items[] = {
     {ST_CHOICE, S_NET_LEGACY, "Legacy Ethernet drivers", "Use MrRexD's ps2sdk v1.0 DEV9/PS2IP pair when newer drivers load but the SMAP link never comes up. Takes effect the next time Ethernet/FTP is started."},
     {ST_ACTION, S_SMBD_USER, "SMB server user name", "Login for Tools > SMB server (memory cards). Used from the next Start."},
     {ST_ACTION, S_SMBD_PASS, "SMB server password", "Login for Tools > SMB server (memory cards). Used from the next Start."},
-    {ST_ACTION, S_CLOCK_SYNC, "Sync PS2 clock from Internet", "Query 0.pool.ntp.org and write and verify the PS2 hardware RTC. Uses the IP settings above; once the network runs, changes need a save and restart."},
 #endif
 #ifdef SMB
     {ST_PAGE, P_SMB, "SMB shares", "Saved shares, shown as folders in Files > Network (SMB). Nothing scans the network."},
@@ -842,7 +841,7 @@ static const SetItem psu_items[] = {
 static const SetItem system_items[] = {
     {ST_PAGE, P_LANGUAGE, "Language", "Built-in language and external translations for file operations and tools."},
     {ST_PAGE, P_PSU, "Memory card backup files", "PSU naming and overwrite rules used by File Browser operations."},
-    {ST_ACTION, S_CLOCK, "Set PS2 Clock", CLOCK_HELP},
+    {ST_ACTION, S_CLOCK, "Clock", CLOCK_HELP},
     {ST_CHOICE, S_CLOCK_ZONE, "Time zone", "The zone the clock is shown in. Console follows the time zone and summer time in the console's own System Configuration. The clock itself is not changed."},
     {ST_CHOICE, S_CLOCK_SUMMER, "Summer time", "Adds one hour to the chosen time zone. Not used while Time zone is Console."},
     {ST_CHOICE, S_TEMP_UNITS, "PS2 Temperature Units (50K and later)", "Celsius or Fahrenheit beside the clock. Hidden automatically when the console has no supported temperature sensor."},
@@ -3759,18 +3758,19 @@ static void runAction(int id)
 #endif
 			    S_CLOCK_SOFTWARE,
 			    S_CLOCK_HARDWARE,
-			    S_CLOCK_ZONE,
 			};
 			DashMenuItem clock_items[] = {
-			    {DI_CLOCK, localizeDashboardText("Set manually..."), localizeDashboardText("Enter the hardware clock time"), 0},
+			    {DI_CLOCK, localizeDashboardText("Set PS2 clock manually..."), localizeDashboardText("Enter the hardware clock time"), 0},
 #ifdef ETH
-			    {DI_CLOCK, localizeDashboardText("Sync from Internet"), localizeDashboardText("Set the hardware clock over the network"), 0},
+			    {DI_CLOCK, localizeDashboardText("Sync PS2 clock from Internet"), localizeDashboardText("Set the hardware clock over the network"), 0},
 #endif
 			    {DI_CLOCK, localizeDashboardText("Set software clock..."), localizeDashboardText("Set the Launchstation clock only"), 0},
 			    {DI_CLOCK, localizeDashboardText("Use PS2 hardware clock"), localizeDashboardText("Show the hardware clock again"), 0},
-			    {DI_CLOCK, localizeDashboardText("Time zone"), localizeDashboardText("The zone the clock is shown in. Console follows the time zone and summer time in the console's own System Configuration. The clock itself is not changed."), 0},
 			};
-			int choice = dashModalMenu(localizeDashboardText("Set PS2 Clock"), NULL, clock_items, NITEMS(clock_items), 0);
+			const char *source = menuTitleSoftwareClockActive()
+			                         ? "Showing the software clock."
+			                         : "Showing the PS2 hardware clock.";
+			int choice = dashModalMenu(localizeDashboardText("Clock"), localizeDashboardText(source), clock_items, NITEMS(clock_items), 0);
 
 			if (choice >= 0)
 				runAction(clock_actions[choice]);

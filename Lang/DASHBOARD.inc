@@ -602,6 +602,8 @@
     {"Show welcome message again", LANG_Dashboard_Show_welcome_message_again},
     {"Show: %s", LANG_Dashboard_Show_s},
     {"ShowFont", LANG_ShowFont},
+    {"Showing the PS2 hardware clock.", LANG_Dashboard_Hardware_clock_active},
+    {"Showing the software clock.", LANG_Dashboard_Software_clock_active},
     {"Shown", LANG_Dashboard_Shown},
     {"Sign as DNASLOAD payload", LANG_Exploit_Header_DNASLOAD},
     {"Sign as FMCB payload", LANG_Exploit_Header_FMCB},

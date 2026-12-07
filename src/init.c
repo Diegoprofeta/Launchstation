@@ -2991,8 +2991,13 @@ static void configureDashboardDns(void)
 	}
 	memcpy(&server.addr, primary, sizeof(server.addr));
 	ps2ipc_dns_setserver(0, &server);
-	memcpy(&server.addr, fallback, sizeof(server.addr));
-	ps2ipc_dns_setserver(1, &server);
+	/* A missing primary does not mean the secondary is unconfigured.
+	 * Preserve a resolver already supplied by DHCP or another client. */
+	existing = ps2ipc_dns_getserver(1);
+	if (existing == NULL || existing->addr == 0) {
+		memcpy(&server.addr, fallback, sizeof(server.addr));
+		ps2ipc_dns_setserver(1, &server);
+	}
 }
 
 /* Minimal demand-driven network path for SNTP/other dashboard clients.

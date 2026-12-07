@@ -337,8 +337,12 @@ int dashClockSyncInternet(char *result, int result_size)
 			break;
 	}
 	if (status != SNTP_OK) {
-		if (result != NULL && result_size > 0)
-			snprintf(result, result_size, "%s: %s.", server, sntpStatusText(status));
+		if (result != NULL && result_size > 0) {
+			if (status == SNTP_DNS)
+				snprintf(result, result_size, "%s: DNS lookup failed. Check the active IP configuration, gateway and DNS reachability. Save network changes and restart.", server);
+			else
+				snprintf(result, result_size, "%s: %s.", server, sntpStatusText(status));
+		}
 		return 0;
 	}
 	now = Timer();

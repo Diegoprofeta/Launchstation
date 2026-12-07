@@ -192,7 +192,7 @@ and interrupted-write recovery guarantees can be established.
 
 ## Security
 
-TLS certificate verification uses the PS2 system clock. Make sure the PS2 system date and time are reasonably correct; an invalid clock can make otherwise valid Google certificates appear expired or not yet valid. **Settings > Network > Sync PS2 clock from Internet** can set it.
+TLS certificate verification uses the PS2 system clock. Make sure the PS2 system date and time are reasonably correct; an invalid clock can make otherwise valid Google certificates appear expired or not yet valid. **Settings > System > Clock > Sync PS2 clock from Internet** can set it.
 
 TLS certificate verification is mandatory. PS2SDK's current `getrandom()`
 path is not treated as sufficient by itself: Launchstation conditions its output

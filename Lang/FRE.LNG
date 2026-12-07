@@ -733,5 +733,7 @@ lang(730, Dashboard_Card_backup_recovery, "Restauration de sauvegardes de carte"
 lang(731, Dashboard_Update_same_features, "Rechercher une version plus recente avec les memes fonctions.")
 lang(732, Dashboard_Choose_card_backup_folder, "Choisissez le dossier qui contient WLE-MMCE-Backups.")
 lang(733, Dashboard_Card_backup_recovery_help, "Restaurez des images de carte depuis une sauvegarde existante.")
-lang(734, Dashboard_Analog_stick_sensitivity, "Sensibilité du stick analogique")
+lang(734, Dashboard_Analog_stick_sensitivity, "Sensibilite du stick analogique")
 lang(735, Dashboard_PS2_BIOS_sounds, "Sons du BIOS PS2")
+lang(736, Dashboard_Software_clock_active, "Horloge logicielle affichee.")
+lang(737, Dashboard_Hardware_clock_active, "Horloge materielle PS2 affichee.")

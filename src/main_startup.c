@@ -61,15 +61,13 @@ void updateIpConfigRuntimeState(void)
 void getIpConfig(void)
 {
 	int fd;
-	int i;
 	int len;
 	int preferred_port;
 	int ports_to_try[2];
 	int port_ix;
 	int dir_ix;
 	int mc1_refused;
-	char c;
-	char buf[IPCONF_MAX_LEN];
+	char buf[128];
 	char path[MAX_PATH];
 	char candidate[MAX_PATH];
 	char loaded_path[MAX_PATH];
@@ -139,22 +137,55 @@ void getIpConfig(void)
 	}
 
 	if (fd >= 0) {
-		memset(buf, 0, IPCONF_MAX_LEN);
-		len = genRead(fd, buf, IPCONF_MAX_LEN - 1);  //Save a byte for termination
+		len = genRead(fd, buf, sizeof(buf) - 1);
 		genClose(fd);
 	}
 
-	if ((fd >= 0) && (len > 0)) {
+	if (fd >= 0 && len > 0 && len < (int)sizeof(buf)) {
+		/* Parse the three addresses atomically. Other applications may use tabs
+		 * or multiple spaces, and may keep additional data after the gateway. */
+		unsigned int octets[3][4];
+		char *p = buf;
+		int valid = 1;
+		buf[len] = '\0';
+		/* The file that was found stays the save target even when it is rejected,
+		 * so saving corrected settings repairs it instead of writing a second copy
+		 * that this one would shadow on the next start. */
 		snprintf(LoadedIPConfigPath, sizeof(LoadedIPConfigPath), "%s", loaded_path);
-		buf[len] = '\0';                          //Ensure string termination, regardless of file content
-		for (i = 0; ((c = buf[i]) != '\0'); i++)  //Clear out spaces and any CR/LF
-			if ((c == ' ') || (c == '\r') || (c == '\n'))
-				buf[i] = '\0';
-		snprintf(ip, sizeof(ip), "%.15s", buf);
-		i = strlen(ip) + 1;
-		snprintf(netmask, sizeof(netmask), "%.15s", buf + i);
-		i += strlen(netmask) + 1;
-		snprintf(gw, sizeof(gw), "%.15s", buf + i);
+		for (int field = 0; field < 3 && valid; ++field) {
+			/* The old reader turned every space, CR and LF into a separator, so a
+			 * file with one address per line kept working. Keep accepting that. */
+			while (*p == ' ' || *p == '\t' || (field > 0 && (*p == '\r' || *p == '\n')))
+				++p;
+			for (int octet = 0; octet < 4; ++octet) {
+				unsigned int value = 0;
+				int digits = 0;
+				while (*p >= '0' && *p <= '9' && digits < 3) {
+					value = value * 10 + (unsigned int)(*p++ - '0');
+					++digits;
+				}
+				if (!digits || value > 255 || (octet < 3 && *p != '.')) {
+					valid = 0;
+					break;
+				}
+				octets[field][octet] = value;
+				if (octet < 3)
+					++p;
+			}
+			if (field < 2 && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n')
+				valid = 0;
+		}
+		/* The gateway must end at whitespace or the end of the file. Anything after
+		 * that (a DNS address, more lines) was ignored before and still is. A full
+		 * buffer ends at the read limit, not at the end of the file. */
+		if (*p != ' ' && *p != '\t' && *p != '\r' && *p != '\n' &&
+		    (*p != '\0' || p != buf + len || len == (int)sizeof(buf) - 1))
+			valid = 0;
+		if (valid) {
+			snprintf(ip, sizeof(ip), "%u.%u.%u.%u", octets[0][0], octets[0][1], octets[0][2], octets[0][3]);
+			snprintf(netmask, sizeof(netmask), "%u.%u.%u.%u", octets[1][0], octets[1][1], octets[1][2], octets[1][3]);
+			snprintf(gw, sizeof(gw), "%u.%u.%u.%u", octets[2][0], octets[2][1], octets[2][2], octets[2][3]);
+		}
 	}
 
 	if (!mc1_refused)

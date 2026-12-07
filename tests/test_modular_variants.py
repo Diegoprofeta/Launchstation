@@ -82,7 +82,9 @@ for code in codes:
     assert ('"Use this tool to sync now, or enable Google Drive after IGR under Settings > Storage & devices > MMCE backups."' in gui) == ("NT" in features and "MM" in features), code
     assert ('"Use this tool to upload existing local backups or browse cloud history."' in gui) == ("NT" in features and "MM" not in features), code
     assert ('Settings > Storage & devices > Card backup recovery.' in gui) == ("NT" in features and "MM" not in features), code
-    assert ('from the Internet where available' in gui) == ("NT" in features), code
+    assert ('manually or from the Internet' in gui) == ("NT" in features), code
+    assert ('"Sync PS2 clock from Internet"' in gui) == ("NT" in features), code
+    assert '"Set PS2 clock manually..."' in gui and '"Set software clock..."' in gui, code
     assert ('uploaded to Google Drive with the cards' in gui) == ("NT" in features and "MM" in features), code
     assert ('"Checking MMCE backup status"' in gui) == ("MM" in features), code
 
