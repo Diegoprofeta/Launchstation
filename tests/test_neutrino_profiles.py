@@ -15,7 +15,7 @@ assert "showNeutrinoLaunchOptionsForGame(&options, gameID, path)" in iso
 assert "showNeutrinoLaunchOptions(&options)" in iso
 assert "profileSave(active_profile_gameid, options)" in source
 assert "profileLoad(active_profile_gameid, &saved" in source
-assert 'items[NEUTRINO_CANCEL].label = "Save for this game"' in source
+assert 'items[NEUTRINO_CANCEL + 1].label = "Save for this game"' in source
 assert "active_profile_gameid[0] = '\\0';" in source
 assert "buildNeutrinoOptionArgs(options, &encoded)" in source
 assert "memory card" in source and "profileDeviceRoot(active_profile_path)" in source
@@ -23,7 +23,7 @@ assert "editNeutrinoGameProfile(g->category, g->path)" in (root / "src/dash_game
 assert "int editNeutrinoGameProfile(const char *game_id, const char *game_path)" in source
 
 def extract(name):
-    m = re.search(r"(?:static )?(?:int|unsigned int) " + re.escape(name) + r"\(", source)
+    m = re.search(r"(?:static )?(?:int|unsigned int|void) " + re.escape(name) + r"\(", source)
     assert m, name
     start = source.index("{", m.start())
     depth = 1
@@ -45,8 +45,8 @@ def extract_signature(signature):
 
 
 names = ("neutrinoVmcNameValid", "profileGameIdValid", "profileChecksum", "profilePath", "profileDeviceRoot", "profileDevicePath", "profileStorageSafe",
-         "profileOptionsValid", "profileReadSlot", "profileReadLatest", "profileCompatBit", "profileIntValue",
-         "profileParseText", "profileReadAt", "profileReadFile", "profileLoad", "profileSave")
+         "extraTokenValid", "profileOptionsValid", "profileReadSlot", "profileReadLatest", "profileCompatBit", "profileIntValue",
+         "profileParseText", "profileReadAt", "profileReadFile", "profileLoad", "extraCanonical", "profileSame", "profileSave")
 code = r'''
 #define _POSIX_C_SOURCE 200809L
 #include <assert.h>
@@ -74,11 +74,12 @@ static int isPathDeviceStackLoaded(const char *path) {
     return strstr(path,"mc") == path ? 1 : dev_stack;
 }
 #define NEUTRINO_VMC_NAME_MAX 64
-typedef struct { unsigned int game_compatibility; int video_mode, video_compatibility, debug_colors, logo; char vmc[2][NEUTRINO_VMC_NAME_MAX]; } NEUTRINO_LAUNCH_OPTIONS;
+typedef struct { unsigned int game_compatibility; int video_mode, video_compatibility, debug_colors, logo; char vmc[2][NEUTRINO_VMC_NAME_MAX]; char extra[160]; } NEUTRINO_LAUNCH_OPTIONS;
+static const char *const extra_prefixes[] = {"-cfg=", "-elf=", "-ata0=", "-ata0id=", "-ata1="};
 static const struct { int mode; const char *label; } compatibility_options[] = {{0,""},{2,""},{3,""},{5,""},{7,""}};
 enum { NEUTRINO_COMPAT_COUNT = 5, NEUTRINO_VIDEO_COUNT = 6, NEUTRINO_VIDEO_COMPAT_COUNT = 4 };
 enum { NEUTRINO_VIDEO_MODE = NEUTRINO_COMPAT_COUNT, NEUTRINO_VIDEO_COMPATIBILITY,
-       NEUTRINO_DEBUG_COLORS, NEUTRINO_LOGO, NEUTRINO_RUN, NEUTRINO_CANCEL };
+       NEUTRINO_DEBUG_COLORS, NEUTRINO_LOGO, NEUTRINO_RUN, NEUTRINO_CANCEL, NEUTRINO_EXTRA = NEUTRINO_RUN };
 typedef struct { int unused; } NEUTRINO_OPTION_ARGS;
 static char content[4][NEUTRINO_PROFILE_MAX_SIZE + 1];
 static int fail_write, truncate_write, allow_wait=1;
@@ -138,6 +139,9 @@ static const struct { const char *argument, *label; } video_modes[] = {
 static const char *video_compatibility_modes[] = {"Off","Field 1","Field 2","Field 3"};
 typedef struct { int icon; const char *label, *detail; int disabled; } DashMenuItem;
 typedef struct { NEUTRINO_LAUNCH_OPTIONS *options; DashMenuItem *items; } NeutrinoOptionsMenu;
+#define NEUTRINO_EXTRA_MAX 160
+static int neutrinoExtraArgsValid(const char *extra) { (void)extra; return 1; }
+static int dashModalKeyboard(const char *title, char *buf, int max_len) { (void)title; (void)buf; (void)max_len; return 0; }
 enum { DI_SAVE, DI_PLAY, DI_INFO, DI_SETTINGS, DI_UNDO, DI_BACK, DASH_TOAST_OK, DASH_TOAST_WARN };
 static int menu_script;
 static int (*modal_edit)(int, int, void *);
@@ -159,7 +163,7 @@ static int dashModalMenu(const char *title, const char *detail, DashMenuItem *it
     }
     if (menu_script == 2) {
         modal_edit(NEUTRINO_VIDEO_MODE + 1, 1, modal_edit_arg);
-        modal_edit(NEUTRINO_CANCEL, 0, modal_edit_arg);
+        modal_edit(NEUTRINO_CANCEL + 1, 0, modal_edit_arg); /* Save for this game */
         return 1;
     }
     for (int i=0;i<count;i++)
@@ -241,6 +245,16 @@ int main(void)
     strcpy(content[3],"# note\n$Compatibility=2\n$NeutrinoVideo=1\n$NeutrinoArgs=-logo -dbc -qb\n$VMC_0 = hand\n$Other=9\n$End=1\n");
     memset(&a,0,sizeof(a)); a.game_compatibility=1u<<2; a.video_mode=1; a.debug_colors=1; a.logo=1; strcpy(a.vmc[0],"hand");
     assert(profileLoad(id,&got) && !memcmp(&got,&a,sizeof(got)));
+    /* Extra arguments (-cfg= -elf= -ata0= -ata0id= -ata1=) are kept and saved back. */
+    strcpy(content[3],"$NeutrinoArgs=-dbc -cfg=mine -qb -ata0=mass:hdd.img\n$End=1\n");
+    assert(profileLoad(id,&got) && got.debug_colors && !strcmp(got.extra,"-cfg=mine -ata0=mass:hdd.img"));
+    assert(profileSave(id,&got) && strstr(content[3],"$NeutrinoArgs=-dbc -cfg=mine -ata0=mass:hdd.img\n"));
+    assert(profileLoad(id,&a) && !memcmp(&got,&a,sizeof(got)));
+    /* Repeated spaces and a shortened entry (old bytes past its end) still save as saved. */
+    strcpy(got.extra,"-cfg=a  -ata0=x ");
+    assert(profileSave(id,&got) && strstr(content[3],"$NeutrinoArgs=-dbc -cfg=a -ata0=x\n"));
+    memset(got.extra,'Z',sizeof(got.extra)); strcpy(got.extra,"-cfg=x");
+    assert(profileSave(id,&got) && strstr(content[3],"$NeutrinoArgs=-dbc -cfg=x\n"));
     /* A file cut short (no $End=1) is not accepted, even if what is there parses. */
     strcpy(content[3],"$Compatibility=2\n$NeutrinoVideo=1\n");
     assert(!profileLoad(id,&got));

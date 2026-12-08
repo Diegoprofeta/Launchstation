@@ -298,6 +298,23 @@ def _copy_tree_checked(source, destination):
             shutil.copyfile(path, destination / relative)
 
 
+# The PS2 Browser icon set RiptOPL's kit gives its neutrino/ folder (RiptOPL ship/neutrino), so the folder
+# shows as Neutrino instead of corrupted data. Used only when upstream ships no icon.sys.
+NEUTRINO_ICON = ROOT / "ship/neutrino-icon"
+
+
+def stage_neutrino_icon(destination):
+    """Give the neutrino/ folder its PS2 Browser icon set if none came from upstream.
+
+    Any upstream icon file means upstream has its own set: nothing is added or replaced, so the
+    bundled icon.sys never points at an upstream list.icn or del.icn it was not made for."""
+    names = ("icon.sys", "list.icn", "del.icn")
+    if any((destination / name).exists() for name in names):
+        return
+    for name in names:
+        shutil.copyfile(NEUTRINO_ICON / name, destination / name)
+
+
 def extract_neutrino(source, destination):
     """Stage the upstream Neutrino build: a .7z (7z tool, else py7zr), a .zip or an extracted folder."""
     source, destination = Path(source), Path(destination)
@@ -410,6 +427,7 @@ def package(app_dir, externals, neutrino, output, revision, epoch, build, manife
         (kit / f"{APP_FOLDER}.psu").write_bytes(psu)
         neutrino_dir = kit / "neutrino"
         extract_neutrino(neutrino, neutrino_dir)
+        stage_neutrino_icon(neutrino_dir)
         neutrino_source = Path(neutrino)
         for name in SHORTCUT_NAMES:
             shortcut = SHORTCUTS / name

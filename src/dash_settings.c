@@ -807,8 +807,8 @@ static const SetItem net_items[] = {
 #endif
 #ifdef ETH
     {ST_CHOICE, S_NET_LEGACY, "Legacy Ethernet drivers", "Use MrRexD's ps2sdk v1.0 DEV9/PS2IP pair when newer drivers load but the SMAP link never comes up. Takes effect the next time Ethernet/FTP is started."},
-    {ST_ACTION, S_SMBD_USER, "SMB server user name", "Login for Tools > SMB server (memory cards). Used from the next Start."},
-    {ST_ACTION, S_SMBD_PASS, "SMB server password", "Login for Tools > SMB server (memory cards). Used from the next Start."},
+    {ST_ACTION, S_SMBD_USER, "SMB server user name", "The login a PC uses to open this PS2's memory cards (Tools > SMB server). Not for SMB shares: those logins are in SMB shares. Used from the next Start."},
+    {ST_ACTION, S_SMBD_PASS, "SMB server password", "The login a PC uses to open this PS2's memory cards (Tools > SMB server). Not for SMB shares: those logins are in SMB shares. Used from the next Start."},
 #endif
 #ifdef SMB
     {ST_PAGE, P_SMB, "SMB shares", "Saved shares, shown as folders in Files > Network (SMB). Nothing scans the network."},

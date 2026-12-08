@@ -134,6 +134,19 @@ with tempfile.TemporaryDirectory(prefix="kit-package-") as tmp:
             assert archive.read("neutrino/" + name) == b"neutrino:" + name.encode(), name
         assert not any(name.startswith("neutrino/ILINK-") for name in names)
         assert "ilink" not in json.loads(archive.read("KIT-MANIFEST.json"))["neutrino"]
+        # Upstream ships no PS2 Browser icon: neutrino/ gets RiptOPL's, so it does not show as corrupted data.
+        for filename in ("icon.sys", "list.icn", "del.icn"):
+            assert archive.read("neutrino/" + filename) == (root / "ship/neutrino-icon" / filename).read_bytes()
+        # An upstream icon set, whole or in part, is kept as it is and gets nothing of RiptOPL's.
+        for upstream in (("icon.sys", "list.icn", "del.icn"), ("list.icn",)):
+            folder = Path(tmp) / ("upstream-icons-" + str(len(upstream)))
+            folder.mkdir()
+            for filename in upstream:
+                (folder / filename).write_bytes(b"upstream:" + filename.encode())
+            kit.stage_neutrino_icon(folder)
+            assert sorted(p.name for p in folder.iterdir()) == sorted(upstream), upstream
+            for filename in upstream:
+                assert (folder / filename).read_bytes() == b"upstream:" + filename.encode()
         for filename in ("icon.sys", "list.icn", "copy.icn", "del.icn"):
             assert archive.read("APPS/APP_LAUNCHSTATION/" + filename) == (root / "res/memory-card" / filename).read_bytes()
         assert archive.read("APP_LAUNCHSTATION.psu") == psu

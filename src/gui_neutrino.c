@@ -13,9 +13,9 @@ static const struct {
 	const char *label;
 } compatibility_options[] = {
 	{0, "Fast disc reads"},
-	{2, "Synchronous disc reads"},
+	{2, "Synchronous disc reads (no effect in v1.9)"},
 	{3, "Unhook system calls"},
-	{5, "Emulate dual-layer DVD"},
+	{5, "Emulate dual-layer DVD (no effect in v1.9)"},
 	{7, "Fix game buffer overrun"}
 };
 
@@ -47,6 +47,7 @@ enum {
 	NEUTRINO_DEBUG_COLORS,
 	NEUTRINO_LOGO,
 	NEUTRINO_RUN,
+	NEUTRINO_EXTRA = NEUTRINO_RUN, /* dashboard only: its row follows PS2 logo */
 	NEUTRINO_CANCEL
 };
 
@@ -61,6 +62,46 @@ int neutrinoVmcNameValid(const char *name)
 		if ((unsigned char)name[i] < 0x20 || (unsigned char)name[i] == 0x7F || name[i] == '/' ||
 		    name[i] == '\\' || name[i] == ':')
 			return 0;
+	return 1;
+}
+
+/* Extra Neutrino arguments a game may need that have no row of their own: an extra
+ * config (-cfg=), the ELF to boot (-elf=) and HDD images (-ata0=, -ata0id=, -ata1=).
+ * Space separated, one value each, no spaces inside a value. */
+static const char *const extra_prefixes[] = {"-cfg=", "-elf=", "-ata0=", "-ata0id=", "-ata1="};
+
+static int extraTokenValid(const char *tok, size_t len)
+{
+	size_t i, n;
+
+	for (i = 0; i < sizeof(extra_prefixes) / sizeof(extra_prefixes[0]); i++) {
+		n = strlen(extra_prefixes[i]);
+		if (len > n && !strncmp(tok, extra_prefixes[i], n))
+			return 1;
+	}
+	return 0;
+}
+
+int neutrinoExtraArgsValid(const char *extra)
+{
+	const char *p = extra;
+	size_t len;
+	int count = 0;
+
+	if (strlen(extra) >= NEUTRINO_EXTRA_MAX)
+		return 0;
+	for (; *p; p++)
+		if ((unsigned char)*p < 0x20 || *p == 0x7F)
+			return 0;
+	for (p = extra; *p;) {
+		p += strspn(p, " ");
+		len = strcspn(p, " ");
+		if (len == 0)
+			break;
+		if (++count > NEUTRINO_EXTRA_ARGC_MAX || !extraTokenValid(p, len))
+			return 0;
+		p += len;
+	}
 	return 1;
 }
 
@@ -100,10 +141,22 @@ int buildNeutrinoOptionArgs(const NEUTRINO_LAUNCH_OPTIONS *options, NEUTRINO_OPT
 	for (i = 0; i < 2; i++)
 		if (!neutrinoVmcNameValid(options->vmc[i]))
 			return -1;
+	if (!neutrinoExtraArgsValid(options->extra))
+		return -1;
 	if (options->debug_colors)
 		args->argv[argc++] = "-dbc";
 	if (options->logo)
 		args->argv[argc++] = "-logo";
+	strcpy(args->extra, options->extra);
+	for (char *p = args->extra; *p;) {
+		p += strspn(p, " ");
+		if (*p == '\0')
+			break;
+		args->argv[argc++] = p;
+		p += strcspn(p, " ");
+		if (*p)
+			*p++ = '\0';
+	}
 	return argc;
 }
 
@@ -382,12 +435,21 @@ static int profileParseText(char *text, NEUTRINO_LAUNCH_OPTIONS *out, char *comm
 				if (!profileIntValue(val, NEUTRINO_VIDEO_COMPAT_COUNT - 1, &o.video_compatibility))
 					return 0;
 			} else if (!strcmp(line, "$NeutrinoArgs")) {
-				/* Only -dbc and -logo are handled here; other tokens are ignored. */
+				/* -dbc, -logo and the extra arguments (-cfg= -elf= -ata0= -ata0id= -ata1=);
+				 * other tokens are ignored. */
 				for (tok = strtok_r(val, " \t", &save); tok != NULL; tok = strtok_r(NULL, " \t", &save)) {
 					if (!strcmp(tok, "-dbc"))
 						o.debug_colors = 1;
 					else if (!strcmp(tok, "-logo"))
 						o.logo = 1;
+					else if (extraTokenValid(tok, strlen(tok))) {
+						size_t used = strlen(o.extra);
+						if (used + (used > 0) + strlen(tok) >= sizeof(o.extra))
+							return 0;
+						if (used > 0)
+							strcat(o.extra, " ");
+						strcat(o.extra, tok);
+					}
 				}
 			} else if (!strcmp(line, "$VMC_0") || !strcmp(line, "$VMC_1")) {
 				if (!neutrinoVmcNameValid(val))
@@ -457,15 +519,47 @@ static int profileLoad(const char *id, NEUTRINO_LAUNCH_OPTIONS *out)
 }
 
 /* 1: saved on the game's device. 0: not saved. */
+/* The extra arguments as the parser keeps them: one space between tokens, none around. */
+static void extraCanonical(const char *extra, char *out, size_t size)
+{
+	size_t n = 0, len;
+
+	out[0] = '\0';
+	while (*extra) {
+		extra += strspn(extra, " ");
+		len = strcspn(extra, " ");
+		if (len == 0 || n + (n ? 1 : 0) + len >= size)
+			break;
+		if (n)
+			out[n++] = ' ';
+		memcpy(out + n, extra, len);
+		n += len;
+		out[n] = '\0';
+		extra += len;
+	}
+}
+
+/* A saved profile matches when every field does; bytes after a string's end do not count. */
+static int profileSame(const NEUTRINO_LAUNCH_OPTIONS *a, const NEUTRINO_LAUNCH_OPTIONS *b)
+{
+	return a->game_compatibility == b->game_compatibility && a->video_mode == b->video_mode &&
+	       a->video_compatibility == b->video_compatibility && a->debug_colors == b->debug_colors &&
+	       a->logo == b->logo && strcmp(a->vmc[0], b->vmc[0]) == 0 && strcmp(a->vmc[1], b->vmc[1]) == 0 &&
+	       strcmp(a->extra, b->extra) == 0;
+}
+
 static int profileSave(const char *id, const NEUTRINO_LAUNCH_OPTIONS *options)
 {
-	NEUTRINO_LAUNCH_OPTIONS read_back;
+	NEUTRINO_LAUNCH_OPTIONS read_back, want;
 	char path[MAX_PATH], dir[MAX_PATH], *text;
 	size_t comments_len = 0, available;
 	int i, n, mask = 0, saved = 0, wrote;
 
 	if (!profileGameIdValid(id) || !profileOptionsValid(options) || !dashWorkerAwaitAll("Finishing up"))
 		return 0;
+	want = *options;
+	extraCanonical(options->extra, want.extra, sizeof(want.extra));
+	options = &want;
 	/* The game's own device only: one file in CFG/, created if it is missing (the
 	 * folder RiptOPL uses). A failed or cut-short write leaves a file without $End=1,
 	 * which the loader ignores, and the save fails; it is never redirected to the
@@ -486,10 +580,11 @@ static int profileSave(const char *id, const NEUTRINO_LAUNCH_OPTIONS *options)
 	available = NEUTRINO_PROFILE_MAX_SIZE + 1 - comments_len;
 	n = snprintf(text + comments_len, available,
 	             "$Compatibility=%d\n$NeutrinoFastReads=%d\n$NeutrinoVideo=%d\n$NeutrinoGsmComp=%d\n"
-	             "$NeutrinoArgs=%s%s%s\n$VMC_0=%s\n$VMC_1=%s\n$End=1\n",
+	             "$NeutrinoArgs=%s%s%s%s%s\n$VMC_0=%s\n$VMC_1=%s\n$End=1\n",
 	             mask, (int)(options->game_compatibility & 1u), options->video_mode, options->video_compatibility,
 	             options->debug_colors ? "-dbc" : "", options->debug_colors && options->logo ? " " : "",
-	             options->logo ? "-logo" : "", options->vmc[0], options->vmc[1]);
+	             options->logo ? "-logo" : "", (options->debug_colors || options->logo) && options->extra[0] ? " " : "",
+	             options->extra, options->vmc[0], options->vmc[1]);
 	if (n <= 0 || (size_t)n >= available)
 		goto done;
 	n += (int)comments_len;
@@ -497,7 +592,7 @@ static int profileSave(const char *id, const NEUTRINO_LAUNCH_OPTIONS *options)
 	if (wrote < 0 && genMkdir(dir, fileMode) >= 0)
 		wrote = dashWriteFile(path, text, n);
 	saved = wrote >= 0 && profileReadAt(path, &read_back, NULL, NULL) > 0 &&
-	        memcmp(&read_back, options, sizeof(*options)) == 0;
+	        profileSame(&read_back, options);
 done:
 	free(text);
 	return saved;
@@ -534,6 +629,7 @@ static void neutrinoOptionDetails(const NEUTRINO_LAUNCH_OPTIONS *options, DashMe
 	items[NEUTRINO_VIDEO_COMPATIBILITY + 1].detail = video_compatibility_modes[options->video_compatibility];
 	items[NEUTRINO_DEBUG_COLORS + 1].detail = options->debug_colors ? "On" : "Off";
 	items[NEUTRINO_LOGO + 1].detail = options->logo ? "On" : "Off";
+	items[NEUTRINO_EXTRA + 1].detail = options->extra[0] ? options->extra : "None";
 }
 
 typedef struct {
@@ -575,12 +671,24 @@ static int editNeutrinoOption(int row, int direction, void *arg)
 		options->debug_colors = !options->debug_colors;
 	else if (option == NEUTRINO_LOGO)
 		options->logo = !options->logo;
-	else if (!direction && active_profile_gameid[0] && row == NEUTRINO_CANCEL) {
+	else if (option == NEUTRINO_EXTRA) {
+		char edit[NEUTRINO_EXTRA_MAX];
+
+		if (direction)
+			return TRUE;
+		strcpy(edit, options->extra);
+		if (dashModalKeyboard("Extra arguments: -cfg= -elf= -ata0= -ata0id= -ata1=", edit, sizeof(edit) - 1)) {
+			if (neutrinoExtraArgsValid(edit))
+				strcpy(options->extra, edit);
+			else
+				dashToast(DASH_TOAST_WARN, "Only -cfg= -elf= -ata0= -ata0id= -ata1=, up to 6, separated by spaces");
+		}
+	} else if (!direction && active_profile_gameid[0] && row == NEUTRINO_CANCEL + 1) {
 		int saved = profileSave(active_profile_gameid, options);
 		dashToast(saved ? DASH_TOAST_OK : DASH_TOAST_WARN,
 		          saved ? "Saved to the game's device" : "Could not save: the game's device did not accept the file");
 		return TRUE;
-	} else if (!direction && active_profile_gameid[0] && row == NEUTRINO_CANCEL + 1)
+	} else if (!direction && active_profile_gameid[0] && row == NEUTRINO_CANCEL + 2)
 		memset(options, 0, sizeof(*options));
 	else
 		return FALSE;
@@ -594,13 +702,13 @@ static int editNeutrinoOption(int row, int direction, void *arg)
 /* settings_only (GAMES Triangle): row zero saves and closes instead of running. */
 static int showDashboardNeutrinoOptions(NEUTRINO_LAUNCH_OPTIONS *options, int settings_only)
 {
-	DashMenuItem items[NEUTRINO_CANCEL + 3];
-	const unsigned char popup_rows[NEUTRINO_CANCEL + 3] = {
+	DashMenuItem items[NEUTRINO_CANCEL + 4];
+	const unsigned char popup_rows[NEUTRINO_CANCEL + 4] = {
 	    [NEUTRINO_VIDEO_MODE + 1] = 1,
 	    [NEUTRINO_VIDEO_COMPATIBILITY + 1] = 1};
 	NeutrinoOptionsMenu menu = {options, items};
 	const int profile_enabled = active_profile_gameid[0] != '\0';
-	const int cancel_index = profile_enabled ? NEUTRINO_CANCEL + 2 : NEUTRINO_CANCEL;
+	const int cancel_index = profile_enabled ? NEUTRINO_CANCEL + 3 : NEUTRINO_CANCEL + 1;
 	int i;
 
 	/* ISO and profile preparation may have restarted the storage IOP, and the
@@ -621,11 +729,13 @@ static int showDashboardNeutrinoOptions(NEUTRINO_LAUNCH_OPTIONS *options, int se
 	items[NEUTRINO_DEBUG_COLORS + 1].label = "Debug colors";
 	items[NEUTRINO_LOGO + 1].icon = DI_INFO;
 	items[NEUTRINO_LOGO + 1].label = "PS2 logo";
+	items[NEUTRINO_EXTRA + 1].icon = DI_SETTINGS;
+	items[NEUTRINO_EXTRA + 1].label = "Extra arguments";
 	if (profile_enabled) {
-		items[NEUTRINO_CANCEL].icon = DI_SAVE;
-		items[NEUTRINO_CANCEL].label = "Save for this game";
-		items[NEUTRINO_CANCEL + 1].icon = DI_UNDO;
-		items[NEUTRINO_CANCEL + 1].label = settings_only ? "Reset to defaults" : "Reset this launch";
+		items[NEUTRINO_CANCEL + 1].icon = DI_SAVE;
+		items[NEUTRINO_CANCEL + 1].label = "Save for this game";
+		items[NEUTRINO_CANCEL + 2].icon = DI_UNDO;
+		items[NEUTRINO_CANCEL + 2].label = settings_only ? "Reset to defaults" : "Reset this launch";
 	}
 	items[cancel_index].icon = DI_BACK;
 	items[cancel_index].label = "Cancel";

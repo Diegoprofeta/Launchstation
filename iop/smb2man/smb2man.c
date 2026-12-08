@@ -111,12 +111,19 @@ static int smb2man_wait(int fd, int for_write, int ms)
 */
 #define SMB2MAN_SOCK_RETRIES 8
 
+// Set when the last read failed because nothing came in time (a silent server), not a close or error.
+static int smb2man_read_timed_out;
+
 static int smb2man_sock_read(int fd, void *buf, int len)
 {
-    int n, tries;
+    int n, tries, w;
 
+    smb2man_read_timed_out = 0;
     for (tries = 0; fd >= 0 && tries < SMB2MAN_SOCK_RETRIES; tries++) {
-        if (smb2man_wait(fd, 0, SMB2MAN_REPLY_MS) <= 0)
+        w = smb2man_wait(fd, 0, SMB2MAN_REPLY_MS);
+        if (w == 0)
+            smb2man_read_timed_out = 1;
+        if (w <= 0)
             return -1;
         n = recv(fd, buf, len, 0);
         if (n >= 0)
@@ -518,10 +525,11 @@ static int smb2man_negotiate(struct smb2man_share *sh, struct usmb2_context *u, 
     p[38] = (uint8_t)d1;
     p[39] = (uint8_t)(d1 >> 8);
 
+    smb2man_read_timed_out = 0;
     if (usmb2_build_request(u, CMD_NEGOTIATE_PROTOCOL, 40, 64, NULL, 0, NULL, 0)) {
         if (u->fd >= 0 && u->status == 0xC00000BB) // STATUS_NOT_SUPPORTED
             return -2;
-        return -1;
+        return smb2man_read_timed_out ? -1 : -3; // -1: no answer in time; -3: hung up or refused
     }
 
     dialect = u->buf[4] | (u->buf[5] << 8);
@@ -604,6 +612,9 @@ static int smb2man_connect(int s)
         }
     }
     if (rv < 0) {
+        // The TCP connection worked, so a NEGOTIATE that was refused or hung up on (a server set to SMB 3.1.1
+        // only can) is a dialect problem (as RiptOPL's menu driver). A server that never answered is still
+        // "no answer", which starts no SMB1 fallback.
         rv = rv == -1 ? -SMB2_CONNECT_ERR_CONN : -SMB2_CONNECT_ERR_PROT;
         goto fail;
     }

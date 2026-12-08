@@ -93,7 +93,7 @@ assert "S_REBOOT_ELF ? DI_UNDO" in settings
 assert "S_CLEAR_RECENT ? DI_CLOSE" in settings
 assert "S_RESCAN ? DI_REFRESH" in settings
 assert apps.count("DI_HIDE") >= 2
-assert "items[NEUTRINO_CANCEL + 1].icon = DI_UNDO;" in neutrino
+assert "items[NEUTRINO_CANCEL + 2].icon = DI_UNDO;" in neutrino
 
 ui = (root / "src/dash_ui.c").read_text(encoding="utf-8")
 widgets = (root / "src/dash_widgets.c").read_text(encoding="utf-8")

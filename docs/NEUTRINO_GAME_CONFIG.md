@@ -22,11 +22,11 @@ Keep `$End=1` as the last line when editing a file by hand. An existing device p
 
 | Key | Meaning |
 |---|---|
-| `$Compatibility` | RiptOPL's bit mask, written as a number: `2` synchronous disc reads (`-gc` 2), `4` unhook system calls (3), `16` emulate dual-layer DVD (5), `64` fix game buffer overrun (7). Add them: `6` = 2 + 4. |
+| `$Compatibility` | RiptOPL's bit mask, written as a number: `2` synchronous disc reads (`-gc` 2, no effect in Neutrino v1.9 and later), `4` unhook system calls (3), `16` emulate dual-layer DVD (5, no effect in Neutrino v1.9 and later), `64` fix game buffer overrun (7). Add them: `6` = 2 + 4. |
 | `$NeutrinoFastReads` | `1` adds Neutrino's fast disc reads (`-gc` 0). RiptOPL has no bit for it. |
 | `$NeutrinoVideo` | `0` off, `1` 240p/288p (`fp1`), `2` 480p/576p (`fp2`), `3` 1080i x1, `4` 1080i x2, `5` 1080i x3 (same numbers as RiptOPL). |
 | `$NeutrinoGsmComp` | `0` to `3`, the field-flipping fix after the video mode (`-gsm=fp2:1`). Used only with a video mode. |
-| `$NeutrinoArgs` | Space-separated; `-dbc` (debug colors) and `-logo` are read. Other words are ignored. |
+| `$NeutrinoArgs` | Space-separated; `-dbc` (debug colors), `-logo`, and up to 4 extra arguments are read (a launch passes at most 12 arguments): `-cfg=<name>` (an extra Neutrino config, without `.toml`), `-elf=<file>` (the ELF to boot), `-ata0=<file>`, `-ata0id=<file>` and `-ata1=<file>` (HDD image emulation). A value cannot hold a space. The extra arguments are also the **Extra arguments** row in the launch options. Other words are ignored and not saved back. |
 | `$VMC_0`, `$VMC_1` | Name of a virtual memory card, giving Neutrino `-mc0` / `-mc1` = `<device root>VMC/<name>.bin` on the game's own device (the file RiptOPL uses). The file must already exist; if it does not, the launch stops with a message. Not available for SMB or NFS games (Neutrino's `smb` and `nfs` backends have no VMC backing store). Empty = none. |
 
 - Launchstation ignores full-line `#` comments and unknown keys when loading settings. When the game-device file is present but invalid, Game settings refuses to overwrite it with defaults. Fix it as text before saving.

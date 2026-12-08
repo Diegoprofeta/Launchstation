@@ -56,12 +56,14 @@ int dashModalMenu(const char *, const char *, const DashMenuItem *, int, int);
 int dashModalChoice(const char *, const char *const *, int, int);
 void dashModalSetEdit(int (*edit)(int, int, void *), void *arg);
 void dashModalSetEditPopupRows(const unsigned char *popup_rows);
+int dashModalKeyboard(const char *, char *, int);
 """
 pure_c += gui[native_start:native_end]
 pure_c += "int testDashboard(NEUTRINO_LAUNCH_OPTIONS *o) { return showDashboardNeutrinoOptions(o, 0); }\nint testVideoCount(void) { return NEUTRINO_VIDEO_COUNT; }\n"
 
 harness = r"""
 #include <assert.h>
+#include <stdio.h>
 #include <string.h>
 #include "gui_neutrino.h"
 static const int *script;
@@ -79,7 +81,7 @@ void dashModalSetEditPopupRows(const unsigned char *rows) { popup_rows = rows; }
  * key 0 = Confirm, -1/+1 = Left/Right, 9 = Back. */
 static const DashMenuItem *shown;
 int dashModalMenu(const char *title, const char *subtitle, const DashMenuItem *items, int count, int selected) {
-    assert(title && subtitle && selected >= 0 && selected < count && count == 11 && edit_fn);
+    assert(title && subtitle && selected >= 0 && selected < count && count == 12 && edit_fn);
     assert(popup_rows);
     for (int i = 0; i < count; i++) {
         assert(items[i].label && !items[i].disabled);
@@ -92,6 +94,13 @@ int dashModalMenu(const char *title, const char *subtitle, const DashMenuItem *i
         if (key) { edit_fn(row, key, edit_arg); continue; }
         if (!edit_fn(row, 0, edit_arg)) return row;
     }
+}
+static const char *keyboard_text;
+int dashModalKeyboard(const char *title, char *buf, int max_len) {
+    assert(title && buf && max_len > 0);
+    if (keyboard_text == NULL) return 0;
+    snprintf(buf, (size_t)max_len + 1, "%s", keyboard_text);
+    return 1;
 }
 int dashModalChoice(const char *title, const char *const *labels, int count, int selected) {
     assert(title && labels && count > selected);
@@ -119,6 +128,18 @@ int main(void) {
     assert(strcmp(a.argv[2], "-dbc") == 0);
     assert(strcmp(a.argv[3], "-logo") == 0);
 
+    /* Extra arguments: only -cfg= -elf= -ata0= -ata0id= -ata1=, each its own argv entry. */
+    strcpy(o.extra, "-cfg=mygame  -ata0=mass:hdd0.img");
+    n = buildNeutrinoOptionArgs(&o, &a);
+    assert(n == 6 && !strcmp(a.argv[4], "-cfg=mygame") && !strcmp(a.argv[5], "-ata0=mass:hdd0.img"));
+    assert(!strcmp(o.extra, "-cfg=mygame  -ata0=mass:hdd0.img")); /* the options are not changed */
+    strcpy(o.extra, "-qb");
+    assert(buildNeutrinoOptionArgs(&o, &a) == -1);
+    strcpy(o.extra, "-cfg=");
+    assert(buildNeutrinoOptionArgs(&o, &a) == -1);
+    strcpy(o.extra, "-cfg=a -cfg=b -cfg=c -cfg=d -cfg=e -cfg=f -cfg=g");
+    assert(buildNeutrinoOptionArgs(&o, &a) == -1);
+    o.extra[0] = 0;
     o.game_compatibility = 1u << 1; /* Neutrino dummy mode is not selectable */
     assert(buildNeutrinoOptionArgs(&o, &a) == -1);
     o.game_compatibility = 0;
@@ -144,8 +165,14 @@ int main(void) {
     assert(testDashboard(&o) == 1 && o.video_mode == testVideoCount() - 1);
     const int cancel[] = {0,9}; script = cancel; step = 0;
     assert(testDashboard(&o) == 0);
-    const int submenu_cancel[] = {6,0, 10,0}; script = submenu_cancel; step = 0; choice = -1;
+    const int submenu_cancel[] = {6,0, 11,0}; script = submenu_cancel; step = 0; choice = -1;
     assert(testDashboard(&o) == 0 && o.video_mode == testVideoCount() - 1);
+    /* Extra arguments row (10): the keyboard sets it, an invalid entry is refused. */
+    memset(&o, 0, sizeof(o));
+    const int extra[] = {10,0, 0,0}; script = extra; step = 0; keyboard_text = "-elf=cdrom0:\\SLUS_200.00;1";
+    assert(testDashboard(&o) == 1 && !strcmp(o.extra, "-elf=cdrom0:\\SLUS_200.00;1"));
+    script = extra; step = 0; keyboard_text = "-qb";
+    assert(testDashboard(&o) == 1 && !strcmp(o.extra, "-elf=cdrom0:\\SLUS_200.00;1"));
     return 0;
 }
 """

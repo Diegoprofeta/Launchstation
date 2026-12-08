@@ -360,7 +360,7 @@ static const char *smb2Problem(int ret)
 	switch (-ret) {
 		case SMB2_CONNECT_ERR_URL: return "URL needs smb://<IP address>[:port]/<share>";
 		case SMB2_CONNECT_ERR_CONN: return "Server did not answer";
-		case SMB2_CONNECT_ERR_PROT: return "Server speaks no SMB 2.0.2 to 3.0.2 (SMB 3.1.1 only?)";
+		case SMB2_CONNECT_ERR_PROT: return "SMB 3.1.1 only? Server takes no SMB 2.0.2-3.0.2 or hung up";
 		case SMB2_CONNECT_ERR_SIGNING: return "Server requires SMB3 signing: allow SMB2 or optional signing";
 		case SMB2_CONNECT_ERR_LOGON: return "User name or password refused";
 		case SMB2_CONNECT_ERR_SHARE: return "Share refused or not found";

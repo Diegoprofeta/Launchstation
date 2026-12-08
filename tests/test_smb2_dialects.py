@@ -104,7 +104,11 @@ int main(void) {
     assert(smb2man_connect(0) == -SMB2_CONNECT_ERR_CONN && calls == 1 && tcp_calls == 2);
 
     reset(2, 0);
-    negotiate_result = -1;
+    negotiate_result = -3; // the server hung up on NEGOTIATE after the TCP connection worked
+    assert(smb2man_connect(0) == -SMB2_CONNECT_ERR_PROT && calls == 1);
+
+    reset(2, 0);
+    negotiate_result = -1; // the server never answered NEGOTIATE: still "no answer", no SMB1 fallback
     assert(smb2man_connect(0) == -SMB2_CONNECT_ERR_CONN && calls == 1);
     free(shares[0].u);
     puts("PASS: exact SMB2/SMB3 and automatic two-stage negotiation");
